@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Layar Proyektor QR Code - {{ s.course_name }}</title>
+    <!-- Bootstrap 5.3 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+    <!-- QR Code Library -->
+    <script src="{{ url_for('static', filename='js/qrcode.min.js') }}"></script>
+
+    <style>
+        body {
+            background: #0f172a;
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .qr-card {
+            background: #fff;
+            padding: 24px;
+            border-radius: 20px;
+            display: inline-block;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        }
+        .token-display {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2.2rem;
+            letter-spacing: 4px;
+            color: #f87171;
+            font-weight: 700;
+        }
+        .countdown-circle {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #38bdf8;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- HEADER PROYEKSI -->
+    <div class="d-flex justify-content-between align-items-center pb-3 border-bottom border-secondary">
+        <div class="d-flex align-items-center gap-3">
+            <div style="width: 48px; height: 48px; background: #b91c1c; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                <i class="fa-solid fa-qrcode"></i>
+            </div>
+            <div>
+                <h3 class="fw-bold mb-0">{{ s.course_name }} ({{ s.course_code }})</h3>
+                <span class="text-slate-400">Pertemuan ke-{{ s.meeting_number }} &bull; Kelas {{ s.class_code }} &bull; Ruang {{ s.room_code }}</span>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ url_for('dosen.realtime', session_id=s.session_id) }}" class="btn btn-outline-light px-3" target="_blank">
+                <i class="fa-solid fa-users me-1"></i> Buka Layar Pantau
+            </a>
+            <form method="POST" action="{{ url_for('dosen.sesi_tutup', session_id=s.session_id) }}" onsubmit="return confirm('Tutup sesi absensi sekarang? Mahasiswa yang belum presensi akan tercatat alpa.');">
+                <button type="submit" class="btn btn-danger px-4 fw-bold">
+                    <i class="fa-solid fa-stop me-1"></i> Tutup Sesi
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN QR DISPLAY SECTION -->
+    <div class="text-center my-auto py-4">
+        <div class="mb-3">
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 fs-6">
+                MODE: {{ s.qr_type }}
+            </span>
+        </div>
+
+        <!-- CANVAS / QR CODE HOLDER -->
+        <div class="qr-card my-2">
+            <div id="qrcode"></div>
+        </div>
+
+        <div class="mt-3">
+            <div class="small text-muted text-uppercase mb-1">Kode Token Presensi</div>
+            <div class="token-display" id="tokenText">{{ s.qr_token }}</div>
+        </div>
+
+        {% if s.qr_type == 'DYNAMIC' %}
+        <div class="mt-3">
+            <div class="countdown-circle">
+                <i class="fa-solid fa-arrows-rotate fa-spin me-2"></i> Token diperbarui dalam: <span id="countdown">30</span> detik
+            </div>
+            <div class="progress mx-auto mt-2" style="width: 320px; height: 6px; background: #334155;">
+                <div class="progress-bar bg-info" id="countdownBar" style="width: 100%;"></div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="mt-4 text-slate-400 small">
+            <i class="fa-solid fa-shield-halved text-success me-1"></i> Sistem Absensi Mahasiswa via QR Code &bull; Batas Kedaluwarsa Sesi: <strong>{{ s.expires_at }}</strong>
+        </div>
+    </div>
+
+    <!-- FOOTER PROYEKSI -->
+    <div class="d-flex justify-content-between align-items-center pt-3 border-top border-secondary text-slate-400 small">
+        <div>Rekayasa Sistem Informasi (CDK3FAB3) &bull; Telkom University 2026</div>
+        <div>Dosen: <strong>{{ current_user.full_name }}</strong></div>
+    </div>
+
+<script>
+let currentToken = "{{ s.qr_token }}";
+const sessionId = {{ s.session_id }};
+const qrType = "{{ s.qr_type }}";
+
+let qr = new QRCode(document.getElementById("qrcode"), {
+    text: currentToken,
+    width: 320,
+    height: 320
+});
+
+{% if s.qr_type == 'DYNAMIC' %}
+let timeLeft = 30;
+const countdownEl = document.getElementById('countdown');
+const barEl = document.getElementById('countdownBar');
+
+setInterval(() => {
+    timeLeft--;
+    if (countdownEl) countdownEl.textContent = timeLeft;
+    if (barEl) barEl.style.width = ((timeLeft / 30) * 100) + '%';
+
+    if (timeLeft <= 0) {
+        timeLeft = 30;
+        refreshToken();
+    }
+}, 1000);
+
+function refreshToken() {
+    fetch(`/api/attendance/session/${sessionId}/token`, { method: 'POST' })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                currentToken = data.qr_token;
+                document.getElementById('tokenText').textContent = currentToken;
+                qr.makeCode(currentToken);
+            }
+        })
+        .catch(err => console.log(err));
+}
+{% endif %}
+</script>
+</body>
+</html>
+

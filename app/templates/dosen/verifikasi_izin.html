@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Verifikasi Izin / Sakit Mahasiswa{% endblock %}
+
+{% block content %}
+<div class="card card-custom p-4">
+    <div class="card-header-custom px-0 pt-0">
+        <div>
+            <h5 class="mb-1 fw-bold"><i class="fa-solid fa-clipboard-check me-2 text-danger"></i> Daftar Pengajuan Mahasiswa (UC-10 / FR-10)</h5>
+            <small class="text-muted">Periksa dokumen surat dokter atau izin dispensasi dan setujui / tolak pengajuan.</small>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Waktu Pengajuan</th>
+                    <th>Mahasiswa</th>
+                    <th>Kelas / Pertemuan</th>
+                    <th>Jenis</th>
+                    <th>Alasan</th>
+                    <th>Dokumen Bukti</th>
+                    <th>Status</th>
+                    <th class="text-end">Aksi Verifikasi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in submissions %}
+                <tr>
+                    <td>{{ s.submitted_at|datetime_format }}</td>
+                    <td>
+                        <strong>{{ s.full_name }}</strong><br>
+                        <small class="text-muted">NIM: {{ s.nim }}</small>
+                    </td>
+                    <td>
+                        <strong>{{ s.course_name }}</strong><br>
+                        <small class="text-muted">P-{{ s.meeting_number }} ({{ s.meeting_date }}) &bull; Kelas {{ s.class_code }}</small>
+                    </td>
+                    <td>
+                        {% if s.submission_type == 'SICK' %}
+                            <span class="badge badge-sick">Sakit (SICK)</span>
+                        {% else %}
+                            <span class="badge badge-permitted">Izin (PERMISSION)</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div>{{ s.reason }}</div>
+                        {% if s.verification_note %}
+                            <small class="text-secondary d-block mt-1"><em>Catatan Dosen: {{ s.verification_note }}</em></small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if s.document_path %}
+                            <a href="{{ url_for('static', filename='uploads/leave_docs/' ~ s.document_path) }}" target="_blank" class="btn btn-sm btn-outline-danger">
+                                <i class="fa-solid fa-file-pdf me-1"></i> Unduh / Lihat
+                            </a>
+                        {% else %}
+                            <span class="text-muted small">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if s.submission_status == 'PENDING' %}
+                            <span class="badge bg-warning text-dark">Menunggu Verifikasi</span>
+                        {% elif s.submission_status == 'APPROVED' %}
+                            <span class="badge bg-success">Disetujui</span>
+                        {% else %}
+                            <span class="badge bg-danger">Ditolak</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if s.submission_status == 'PENDING' %}
+                            <button class="btn btn-sm btn-success me-1" onclick="openVerifModal({{ s.submission_id }}, 'APPROVED', '{{ s.full_name }}')">
+                                <i class="fa-solid fa-check me-1"></i> Setujui
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="openVerifModal({{ s.submission_id }}, 'REJECTED', '{{ s.full_name }}')">
+                                <i class="fa-solid fa-xmark me-1"></i> Tolak
+                            </button>
+                        {% else %}
+                            <span class="text-muted small">Telah Diproses</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">Tidak ada pengajuan izin atau sakit yang perlu diverifikasi.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL VERIFIKASI -->
+<div class="modal fade" id="verifModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                <input type="hidden" name="submission_id" id="verifSubId">
+                <input type="hidden" name="decision" id="verifDecision">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="verifModalTitle">Verifikasi Pengajuan</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Konfirmasi keputusan verifikasi pengajuan mahasiswa <strong id="verifStudentName"></strong>:</p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Catatan Dosen</label>
+                        <input type="text" name="verification_note" class="form-control" placeholder="Contoh: Disetujui berdasarkan surat dokter yang valid" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger" id="verifSubmitBtn">Konfirmasi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openVerifModal(subId, decision, studentName) {
+    document.getElementById('verifSubId').value = subId;
+    document.getElementById('verifDecision').value = decision;
+    document.getElementById('verifStudentName').textContent = studentName;
+    document.getElementById('verifModalTitle').textContent = decision === 'APPROVED' ? 'Setujui Pengajuan Izin/Sakit' : 'Tolak Pengajuan Izin/Sakit';
+    document.getElementById('verifSubmitBtn').className = decision === 'APPROVED' ? 'btn btn-success' : 'btn btn-danger';
+    new bootstrap.Modal(document.getElementById('verifModal')).show();
+}
+</script>
+{% endblock %}
+

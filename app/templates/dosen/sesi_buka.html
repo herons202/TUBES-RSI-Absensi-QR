@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Konfigurasi Sesi Absensi{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6 col-md-8">
+        <div class="card card-custom p-4 shadow-sm">
+            <div class="text-center mb-4">
+                <span class="badge bg-danger mb-2">UC-04 / FR-04 &bull; Sequence Diagram Buka Sesi</span>
+                <h4 class="fw-bold mb-1">Buka Sesi Presensi Perkuliahan</h4>
+                <p class="text-muted small">{{ meeting.course_name }} &bull; Pertemuan ke-{{ meeting.meeting_number }} (Kelas {{ meeting.class_code }})</p>
+            </div>
+
+            <form method="POST">
+                <!-- TIPE QR CODE -->
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Mode Token QR Code</label>
+                    <div class="form-check p-3 border rounded mb-2">
+                        <input class="form-check-input" type="radio" name="qr_type" id="qrDynamic" value="DYNAMIC" checked>
+                        <label class="form-check-label ms-2" for="qrDynamic">
+                            <strong>Dinamis (Dynamic QR - Direkomendasikan)</strong><br>
+                            <small class="text-muted">Token berubah secara berkala otomatis untuk mencegah kecurangan titip absen via foto/screenshot.</small>
+                        </label>
+                    </div>
+                    <div class="form-check p-3 border rounded">
+                        <input class="form-check-input" type="radio" name="qr_type" id="qrStatic" value="STATIC">
+                        <label class="form-check-label ms-2" for="qrStatic">
+                            <strong>Statis (Static QR)</strong><br>
+                            <small class="text-muted">Satu token tetap berlaku hingga sesi ditutup atau waktu habis.</small>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- DURASI & KETERLAMBATAN -->
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label small fw-semibold">Batas Keterlambatan (Menit)</label>
+                        <input type="number" name="late_minutes" class="form-control" value="15" min="1" max="120" required>
+                        <small class="text-muted" style="font-size: 0.72rem;">*Scan setelah menit ini berstatus TERLAMBAT (BR-05).</small>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label small fw-semibold">Total Durasi Sesi (Menit)</label>
+                        <input type="number" name="duration_minutes" class="form-control" value="30" min="5" max="180" required>
+                        <small class="text-muted" style="font-size: 0.72rem;">*Sesi otomatis ditutup setelah durasi ini.</small>
+                    </div>
+                </div>
+
+                <div class="alert alert-light border small mb-4">
+                    <i class="fa-solid fa-qrcode me-2"></i> Mahasiswa cukup memindai QR Code untuk presensi, tanpa validasi lokasi.
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-danger btn-lg fw-bold shadow">
+                        <i class="fa-solid fa-play me-2"></i> Buka Sesi & Tampilkan QR Code
+                    </button>
+                    <a href="{{ url_for('dosen.pertemuan', schedule_id=meeting.schedule_id) }}" class="btn btn-outline-secondary">
+                        Batal
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Dashboard Mahasiswa{% endblock %}
+
+{% block content %}
+<!-- WELCOME BANNER -->
+<div class="card card-custom p-4 mb-4" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #fff;">
+    <div class="row align-items-center">
+        <div class="col-md-8">
+            <span class="badge bg-danger mb-2">Portal Presensi Mahasiswa</span>
+            <h3 class="fw-bold mb-1">Halo, {{ current_user.full_name }}!</h3>
+            <p class="text-slate-300 mb-0 opacity-75">NIM: <strong>{{ current_user.identity_number }}</strong> &bull; Program Studi Sarjana Sains Data (DS-48-01)</p>
+        </div>
+        <div class="col-md-4 text-md-end mt-3 mt-md-0">
+            <a href="{{ url_for('mahasiswa.scan') }}" class="btn btn-danger btn-lg px-4 fw-bold shadow">
+                <i class="fa-solid fa-qrcode me-2"></i> Pindai Presensi Sekarang
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- ATTENDANCE WARNING ALERT (BR-10 & Query 6) -->
+{% set has_warning = false %}
+{% if att_data and att_data.courses %}
+    {% for c in att_data.courses %}
+        {% if c.is_warning %}
+            <div class="alert alert-danger shadow-sm border-danger d-flex align-items-center gap-3 mb-4" role="alert">
+                <i class="fa-solid fa-triangle-exclamation fs-3 text-danger"></i>
+                <div>
+                    <h6 class="fw-bold mb-1">Peringatan Kehadiran Kritis (&lt; 80%)</h6>
+                    <div>Persentase kehadiran Anda pada mata kuliah <strong>{{ c.course.course_name }} ({{ c.course.course_code }})</strong> saat ini adalah <strong class="badge bg-danger">{{ c.percentage }}%</strong>. Ambang batas minimal institusi adalah 80%. Harap perhatikan kehadiran Anda agar memenuhi syarat kelulusan dan ujian akhir.</div>
+                </div>
+            </div>
+            {% set has_warning = true %}
+        {% endif %}
+    {% endfor %}
+{% endif %}
+
+<!-- STAT METRIC CARDS -->
+<div class="row mb-4">
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card card-custom p-3 border-start border-4 border-primary">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.75rem;">Mata Kuliah</small>
+                    <h3 class="fw-bold mb-0 mt-1">{{ att_data.courses|length if att_data else 0 }}</h3>
+                </div>
+                <div class="bg-primary-subtle text-primary p-3 rounded-circle">
+                    <i class="fa-solid fa-book-bookmark fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card card-custom p-3 border-start border-4 border-success">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.75rem;">Total Hadir</small>
+                    <h3 class="fw-bold mb-0 mt-1 text-success">
+                        {% set total_h = namespace(val=0) %}
+                        {% if att_data %}
+                            {% for c in att_data.courses %}{% set total_h.val = total_h.val + c.counts.PRESENT %}{% endfor %}
+                        {% endif %}
+                        {{ total_h.val }}
+                    </h3>
+                </div>
+                <div class="bg-success-subtle text-success p-3 rounded-circle">
+                    <i class="fa-solid fa-circle-check fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card card-custom p-3 border-start border-4 border-warning">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.75rem;">Terlambat</small>
+                    <h3 class="fw-bold mb-0 mt-1 text-warning">
+                        {% set total_l = namespace(val=0) %}
+                        {% if att_data %}
+                            {% for c in att_data.courses %}{% set total_l.val = total_l.val + c.counts.LATE %}{% endfor %}
+                        {% endif %}
+                        {{ total_l.val }}
+                    </h3>
+                </div>
+                <div class="bg-warning-subtle text-warning p-3 rounded-circle">
+                    <i class="fa-solid fa-clock fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card card-custom p-3 border-start border-4 border-info">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.75rem;">Izin / Sakit</small>
+                    <h3 class="fw-bold mb-0 mt-1 text-info">
+                        {% set total_e = namespace(val=0) %}
+                        {% if att_data %}
+                            {% for c in att_data.courses %}{% set total_e.val = total_e.val + c.counts.PERMITTED + c.counts.SICK %}{% endfor %}
+                        {% endif %}
+                        {{ total_e.val }}
+                    </h3>
+                </div>
+                <div class="bg-info-subtle text-info p-3 rounded-circle">
+                    <i class="fa-solid fa-envelope-open-text fs-4"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- COURSE ATTENDANCE PROGRESS -->
+<div class="card card-custom p-4 mb-4">
+    <div class="card-header-custom px-0 pt-0">
+        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-chart-column me-2 text-danger"></i> Rekap Kehadiran per Mata Kuliah</h5>
+        <a href="{{ url_for('mahasiswa.riwayat') }}" class="btn btn-sm btn-outline-danger">Lihat Detail Riwayat</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Mata Kuliah</th>
+                    <th>Dosen</th>
+                    <th>Pertemuan Selesai</th>
+                    <th>Rincian (H / T / I / S / A)</th>
+                    <th>Persentase</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if att_data and att_data.courses %}
+                    {% for item in att_data.courses %}
+                    <tr>
+                        <td>
+                            <strong>{{ item.course.course_name }}</strong><br>
+                            <small class="text-muted">{{ item.course.course_code }} &bull; {{ item.course.credits }} SKS</small>
+                        </td>
+                        <td>{{ item.course.lecturer_name }}</td>
+                        <td>{{ item.total_held }} Pertemuan</td>
+                        <td>
+                            <span class="badge badge-present me-1">{{ item.counts.PRESENT }} Hadir</span>
+                            <span class="badge badge-late me-1">{{ item.counts.LATE }} Terlambat</span>
+                            <span class="badge badge-permitted me-1">{{ item.counts.PERMITTED }} Izin</span>
+                            <span class="badge badge-sick me-1">{{ item.counts.SICK }} Sakit</span>
+                            <span class="badge badge-absent">{{ item.counts.ABSENT }} Alpa</span>
+                        </td>
+                        <td style="width: 200px;">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" style="height: 8px;">
+                                    <div class="progress-bar {% if item.is_warning %}bg-danger{% else %}bg-success{% endif %}" role="progressbar" style="width: {{ item.percentage }}%;"></div>
+                                </div>
+                                <span class="fw-bold small {% if item.is_warning %}text-danger{% endif %}">{{ item.percentage }}%</span>
+                            </div>
+                        </td>
+                        <td>
+                            {% if item.is_warning %}
+                                <span class="badge bg-danger">PERINGATAN &lt;80%</span>
+                            {% else %}
+                                <span class="badge bg-success">AMAN</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">Belum ada data mata kuliah yang terdaftar.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

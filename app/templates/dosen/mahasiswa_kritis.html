@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Mahasiswa Kategori Merah{% endblock %}
+
+{% block content %}
+<div class="card card-custom p-4">
+    <div class="card-header-custom px-0 pt-0">
+        <div>
+            <h5 class="mb-1 fw-bold"><i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i> Mahasiswa dengan Kehadiran Kategori Merah</h5>
+            <small class="text-muted">
+                Mahasiswa pada kelas yang Anda ampu dengan persentase kehadiran di bawah {{ min_percentage }}%.
+                Persentase mengikuti nilai yang berlaku (termasuk penyesuaian oleh admin).
+            </small>
+        </div>
+        <span class="badge bg-danger fs-6">{{ rows|length }} Mahasiswa</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 0.88rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>No</th>
+                    <th>NIM</th>
+                    <th>Nama Mahasiswa</th>
+                    <th>Mata Kuliah / Kelas</th>
+                    <th class="text-center">Hadir / Pertemuan</th>
+                    <th class="text-center">Alpa</th>
+                    <th class="text-center">Persentase</th>
+                    <th class="text-end">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rows %}
+                <tr class="table-danger">
+                    <td>{{ loop.index }}</td>
+                    <td><strong>{{ r.nim }}</strong></td>
+                    <td>
+                        {{ r.full_name }}
+                        {% if r.email %}<br><small class="text-muted">{{ r.email }}</small>{% endif %}
+                    </td>
+                    <td>{{ r.course_code }} - {{ r.course_name }}<br><small class="text-muted">{{ r.class_code }}</small></td>
+                    <td class="text-center">{{ r.attended }} / {{ r.total_held }}</td>
+                    <td class="text-center">{{ r.absent_count }}</td>
+                    <td class="text-center">
+                        <strong class="text-danger">{{ r.percentage }}%</strong>
+                        {% if r.is_overridden %}<br><span class="badge bg-warning text-dark">Diatur Admin</span>{% endif %}
+                    </td>
+                    <td class="text-end">
+                        <a href="{{ url_for('dosen.rekap', class_id=r.class_id) }}" class="btn btn-sm btn-outline-danger">
+                            <i class="fa-solid fa-table-cells me-1"></i> Rekap Kelas
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-success py-4">
+                        <i class="fa-solid fa-circle-check me-1"></i> Tidak ada mahasiswa dalam kategori merah.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

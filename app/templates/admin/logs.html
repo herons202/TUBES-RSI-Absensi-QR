@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Log Audit Aktivitas Sistem{% endblock %}
+
+{% block content %}
+<div class="card card-custom p-4">
+    <div class="card-header-custom px-0 pt-0">
+        <div>
+            <h5 class="mb-1 fw-bold"><i class="fa-solid fa-list-check me-2 text-danger"></i> Jejak Audit Aktivitas Pengguna (UC-19 / FR-19 / AC-08)</h5>
+            <small class="text-muted">Catatan audit tidak dapat diubah (immutable), mencatat waktu, pengguna, modul, entitas, dan status eksekusi.</small>
+        </div>
+    </div>
+
+    <!-- FILTER MODUL -->
+    <form method="GET" class="row g-2 mb-3">
+        <div class="col-md-4">
+            <select name="module" class="form-select form-select-sm">
+                <option value="">-- Semua Modul --</option>
+                {% for m in modules %}
+                <option value="{{ m.module_name }}" {% if request.args.get('module') == m.module_name %}selected{% endif %}>
+                    Modul: {{ m.module_name }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="status" class="form-select form-select-sm">
+                <option value="">-- Semua Status --</option>
+                <option value="SUCCESS" {% if request.args.get('status') == 'SUCCESS' %}selected{% endif %}>SUCCESS</option>
+                <option value="FAILED" {% if request.args.get('status') == 'FAILED' %}selected{% endif %}>FAILED</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-sm btn-outline-danger w-100">Filter Log</button>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Waktu (Server Timestamp)</th>
+                    <th>Pengguna</th>
+                    <th>Modul</th>
+                    <th>Aktivitas Terlacak</th>
+                    <th>IP Address</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for l in logs %}
+                <tr>
+                    <td>{{ l.created_at|datetime_format }}</td>
+                    <td>
+                        {% if l.identity_number %}
+                            <strong>{{ l.full_name }}</strong><br>
+                            <small class="text-muted">{{ l.identity_number }} ({{ l.role_name }})</small>
+                        {% else %}
+                            <span class="text-muted">System/Anonymous</span>
+                        {% endif %}
+                    </td>
+                    <td><span class="badge bg-secondary">{{ l.module_name }}</span></td>
+                    <td>{{ l.activity }}</td>
+                    <td><code class="text-muted">{{ l.ip_address }}</code></td>
+                    <td>
+                        {% if l.activity_status == 'SUCCESS' %}
+                            <span class="badge bg-success">SUCCESS</span>
+                        {% else %}
+                            <span class="badge bg-danger">FAILED</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

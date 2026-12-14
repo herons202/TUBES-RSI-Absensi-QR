@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Profil Pengguna{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-4 mb-4">
+        <div class="card card-custom text-center p-4">
+            <div class="mx-auto mb-3" style="width: 80px; height: 80px; background: #fee2e2; color: #b91c1c; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; font-weight: 700;">
+                {{ user.full_name[0] }}
+            </div>
+            <h5 class="fw-bold mb-1">{{ user.full_name }}</h5>
+            <div class="badge bg-danger mb-2">{{ user.role_name }}</div>
+            <p class="text-muted small mb-3">No. Identitas: <strong>{{ user.identity_number }}</strong></p>
+
+            <ul class="list-group list-group-flush text-start small">
+                <li class="list-group-item d-flex justify-content-between px-0">
+                    <span class="text-muted">Status Akun:</span>
+                    <span class="badge bg-success">{{ user.account_status }}</span>
+                </li>
+                {% if user.role_name == 'MAHASISWA' %}
+                <li class="list-group-item d-flex justify-content-between px-0">
+                    <span class="text-muted">Kelas:</span>
+                    <strong>{{ user.current_class or 'DS-48-01' }}</strong>
+                </li>
+                <li class="list-group-item d-flex justify-content-between px-0">
+                    <span class="text-muted">Angkatan:</span>
+                    <strong>{{ user.cohort_year or 2024 }}</strong>
+                </li>
+                {% elif user.role_name == 'DOSEN' %}
+                <li class="list-group-item d-flex justify-content-between px-0">
+                    <span class="text-muted">NIP:</span>
+                    <strong>{{ user.nip }}</strong>
+                </li>
+                {% endif %}
+                <li class="list-group-item d-flex justify-content-between px-0">
+                    <span class="text-muted">Login Terakhir:</span>
+                    <span>{{ user.last_login_at|datetime_format }}</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <!-- FORM UBAH DATA PROFIL (UC-02) -->
+        <div class="card card-custom p-4 mb-4">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-user-pen me-2 text-danger"></i> Perbarui Data Profil (UC-02)</h5>
+            <form method="POST">
+                <input type="hidden" name="action" value="update_profile">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label small fw-semibold">Nama Lengkap</label>
+                        <input type="text" name="full_name" class="form-control" value="{{ user.full_name }}" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label small fw-semibold">Email</label>
+                        <input type="email" name="email" class="form-control" value="{{ user.email }}" required>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label small fw-semibold">Nomor Telepon</label>
+                        <input type="text" name="phone" class="form-control" value="{{ user.phone or '' }}" placeholder="08xxxxxxxxxx">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label small fw-semibold">Nomor Identitas (NIM/NIP)</label>
+                        <input type="text" class="form-control bg-light" value="{{ user.identity_number }}" disabled>
+                        <small class="text-muted" style="font-size: 0.72rem;">*Hanya administrator yang berwenang mengubah nomor identitas.</small>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-danger">Simpan Perubahan Profil</button>
+            </form>
+        </div>
+
+        <!-- FORM UBAH KATA SANDI (UC-20) -->
+        <div class="card card-custom p-4">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-key me-2 text-danger"></i> Ubah Kata Sandi Akun (UC-20)</h5>
+            <form method="POST">
+                <input type="hidden" name="action" value="change_password">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Kata Sandi Saat Ini</label>
+                    <input type="password" name="old_password" class="form-control" required placeholder="Masukkan kata sandi lama">
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label small fw-semibold">Kata Sandi Baru</label>
+                        <input type="password" name="new_password" class="form-control" required minlength="6" placeholder="Minimal 6 karakter">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label small fw-semibold">Konfirmasi Kata Sandi Baru</label>
+                        <input type="password" name="confirm_password" class="form-control" required minlength="6" placeholder="Ulangi kata sandi baru">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-outline-dark">Perbarui Kata Sandi</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

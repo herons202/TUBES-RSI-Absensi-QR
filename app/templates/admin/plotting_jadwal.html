@@ -1,0 +1,650 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Visualisasi Plotting Jadwal Perkuliahan (DSS){% endblock %}
+
+{% block head_extra %}
+<style>
+    .dss-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #7f1d1d 100%);
+        color: #fff;
+        border: none;
+    }
+    .slot-cell {
+        min-width: 140px;
+        vertical-align: top;
+        transition: background-color 0.15s ease;
+    }
+    .slot-occupied {
+        background: #fef2f2;
+        border-left: 3px solid #b91c1c;
+        border-radius: 6px;
+        padding: 6px 8px;
+        font-size: 0.78rem;
+    }
+    .slot-free {
+        background: #f0fdf4;
+        border: 1px dashed #86efac;
+        border-radius: 6px;
+        padding: 8px;
+        text-align: center;
+    }
+    .slot-free-weekend {
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 6px;
+        padding: 8px;
+        text-align: center;
+    }
+    .score-pill {
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- HERO & FILTER BAR -->
+<div class="card card-custom dss-hero p-4 mb-4">
+    <div class="row align-items-center g-3">
+        <div class="col-lg-7">
+            <span class="badge bg-danger mb-2">Decision Support System (DSS)</span>
+            <h4 class="fw-bold mb-1">Pendukung Keputusan Plotting Jadwal Perkuliahan</h4>
+            <p class="mb-0 opacity-75 small">
+                Analisis kepadatan hari, utilisasi ruangan, beban dosen, dan efektivitas kehadiran per slot waktu untuk menghindari bentrok serta menentukan jadwal optimal.
+            </p>
+        </div>
+        <div class="col-lg-5 text-lg-end">
+            <a href="{{ url_for('admin.jadwal') }}" class="btn btn-light fw-semibold me-2">
+                <i class="fa-solid fa-calendar-check me-1 text-danger"></i> Kelola &amp; Tambah Jadwal
+            </a>
+        </div>
+    </div>
+
+    <form method="GET" class="row g-2 mt-3 pt-3 border-top border-secondary border-opacity-50 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small text-light opacity-75 mb-1">Filter Ruangan</label>
+            <select name="room_id" class="form-select form-select-sm">
+                <option value="">Semua Ruangan ({{ dss.metrics.active_rooms_count }})</option>
+                {% for r in dss.filters.rooms %}
+                <option value="{{ r.room_id }}" {% if dss.filters.selected_room_id == r.room_id %}selected{% endif %}>
+                    {{ r.room_code }} - {{ r.room_name }} (Kap. {{ r.capacity }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small text-light opacity-75 mb-1">Filter Dosen Pengampu</label>
+            <select name="lecturer_id" class="form-select form-select-sm">
+                <option value="">Semua Dosen ({{ dss.metrics.active_lecturers_count }})</option>
+                {% for l in dss.filters.lecturers %}
+                <option value="{{ l.lecturer_id }}" {% if dss.filters.selected_lecturer_id == l.lecturer_id %}selected{% endif %}>
+                    {{ l.full_name }} ({{ l.nip }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+            <button type="submit" class="btn btn-danger btn-sm px-3 fw-semibold">
+                <i class="fa-solid fa-filter me-1"></i> Terapkan Simulasi
+            </button>
+            {% if dss.filters.selected_room_id or dss.filters.selected_lecturer_id %}
+            <a href="{{ url_for('admin.plotting_jadwal') }}" class="btn btn-outline-light btn-sm px-3">
+                Reset
+            </a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<!-- KPI SUMMARY CARDS -->
+<div class="row mb-2">
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card card-custom p-3 border-start border-4 border-primary h-100 mb-0">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.72rem;">Jadwal &amp; Beban SKS</small>
+                    <h3 class="fw-bold mb-0 mt-1">{{ dss.metrics.total_schedules }} <small class="fs-6 text-muted fw-normal">Kelas</small></h3>
+                    <small class="text-primary fw-semibold">{{ dss.metrics.total_credits }} SKS &bull; {{ dss.metrics.total_weekly_hours }} Jam/Minggu</small>
+                </div>
+                <div class="bg-primary-subtle text-primary p-3 rounded-circle"><i class="fa-solid fa-calendar-days fs-4"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card card-custom p-3 border-start border-4 border-danger h-100 mb-0">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.72rem;">Utilisasi Ruang (Sen–Jum)</small>
+                    <h3 class="fw-bold mb-0 mt-1 text-danger">{{ dss.metrics.room_utilization_pct }}%</h3>
+                    <small class="text-muted">Basis 55 jam operasional/ruang</small>
+                </div>
+                <div class="bg-danger-subtle text-danger p-3 rounded-circle"><i class="fa-solid fa-building fs-4"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card card-custom p-3 border-start border-4 border-warning h-100 mb-0">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.72rem;">Okupansi Kapasitas Ruang</small>
+                    <h3 class="fw-bold mb-0 mt-1 text-warning">{{ dss.metrics.avg_occupancy_pct }}%</h3>
+                    <small class="text-muted">Rata-rata peserta vs kursi</small>
+                </div>
+                <div class="bg-warning-subtle text-warning p-3 rounded-circle"><i class="fa-solid fa-users-rectangle fs-4"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card card-custom p-3 border-start border-4 border-success h-100 mb-0">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <small class="text-muted text-uppercase fw-semibold" style="font-size: 0.72rem;">Efektivitas Kehadiran Slot</small>
+                    <h3 class="fw-bold mb-0 mt-1 text-success">{{ dss.metrics.overall_attendance_rate }}%</h3>
+                    <small class="text-success fw-semibold">{{ dss.metrics.overall_on_time_rate }}% Tepat Waktu</small>
+                </div>
+                <div class="bg-success-subtle text-success p-3 rounded-circle"><i class="fa-solid fa-user-check fs-4"></i></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- DSS ALERTS & INSIGHTS -->
+{% if dss.alerts %}
+<div class="card card-custom p-4 mb-4">
+    <h5 class="fw-bold mb-3"><i class="fa-solid fa-lightbulb me-2 text-warning"></i> Temuan &amp; Peringatan Pendukung Keputusan</h5>
+    <div class="row g-3">
+        {% for alert in dss.alerts %}
+        <div class="col-md-6">
+            <div class="alert alert-{{ alert.level }} mb-0 h-100 border-0 shadow-sm">
+                <div class="fw-bold mb-1">
+                    {% if alert.level == 'danger' %}
+                        <i class="fa-solid fa-circle-exclamation me-1"></i>
+                    {% elif alert.level == 'warning' %}
+                        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                    {% elif alert.level == 'success' %}
+                        <i class="fa-solid fa-circle-check me-1"></i>
+                    {% else %}
+                        <i class="fa-solid fa-circle-info me-1"></i>
+                    {% endif %}
+                    {{ alert.title }}
+                </div>
+                <div class="small">{{ alert.detail }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- VISUALISASI WAKTU PALING EFEKTIF UNTUK KEGIATAN KBM -->
+<div class="card card-custom p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-1"><i class="fa-solid fa-trophy me-2 text-warning"></i> Visualisasi Waktu Paling Efektif untuk Kegiatan KBM</h5>
+            <small class="text-muted">Perbandingan Indeks Efektivitas KBM lintas varian jam (06:30–18:30) berdasarkan persentase hadir tepat waktu, total kehadiran, dan tingkat keterlambatan.</small>
+        </div>
+        <span class="badge bg-dark px-3 py-2">{{ dss.kbm_effectiveness_ranked|length }} Varian Jam Terukur</span>
+    </div>
+
+    {% if dss.best_kbm_slots %}
+    <div class="row g-3 mb-4">
+        {% for top in dss.best_kbm_slots %}
+        <div class="col-md-4">
+            <div class="p-3 rounded-3 border h-100 {% if loop.index == 1 %}bg-success-subtle border-success{% else %}bg-light border-secondary-subtle{% endif %}">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="badge {% if loop.index == 1 %}bg-success{% elif loop.index == 2 %}bg-primary{% else %}bg-dark{% endif %}">
+                        Peringkat #{{ top.rank }} KBM
+                    </span>
+                    <span class="fw-bold {% if loop.index == 1 %}text-success{% else %}text-dark{% endif %}">
+                        Indeks {{ top.kbm_effectiveness_score }}
+                    </span>
+                </div>
+                <h5 class="fw-bold mb-1">{{ top.slot_label }}</h5>
+                <div class="small text-muted mb-2">
+                    Tepat Waktu <strong class="text-success">{{ top.present_rate }}%</strong> &bull;
+                    Kehadiran <strong class="text-primary">{{ top.attendance_rate }}%</strong> &bull;
+                    Terlambat <strong class="text-warning">{{ top.late_rate }}%</strong>
+                </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="badge bg-white text-dark border">{{ top.category }} ({{ top.schedule_count }} Jadwal)</span>
+                    <a href="{{ url_for('admin.jadwal', plot=1, start=top.start_hhmm, end=top.end_hhmm, room_id=dss.filters.selected_room_id or '') }}"
+                       class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.75rem;">
+                        Plot Jam Ini
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-7">
+            <div style="height: 320px;">
+                <canvas id="kbmEffectivenessChart"></canvas>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light sticky-top">
+                        <tr>
+                            <th>Rank</th>
+                            <th>Varian Jam KBM</th>
+                            <th>Tepat</th>
+                            <th>Telat</th>
+                            <th>Indeks</th>
+                            <th>Kategori</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in dss.kbm_effectiveness_ranked %}
+                        <tr>
+                            <td><strong>#{{ item.rank }}</strong></td>
+                            <td class="text-nowrap fw-semibold">{{ item.slot_label }}</td>
+                            <td class="text-success fw-bold">{{ item.present_rate }}%</td>
+                            <td class="text-warning fw-bold">{{ item.late_rate }}%</td>
+                            <td><strong>{{ item.kbm_effectiveness_score }}</strong></td>
+                            <td>
+                                <span class="badge {% if item.category == 'Sangat Efektif' %}bg-success{% elif item.category == 'Efektif' %}bg-primary{% else %}bg-secondary{% endif %}">
+                                    {{ item.category }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-3">Belum ada data presensi KBM untuk filter saat ini.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CHARTS ROW 1: BEBAN HARIAN & EFEKTIVITAS KEHADIRAN PER SLOT -->
+<div class="row">
+    <div class="col-lg-5 mb-4">
+        <div class="card card-custom p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-chart-bar me-2 text-danger"></i> Distribusi Beban Jam per Hari</h5>
+            </div>
+            <small class="text-muted mb-3">Mengukur pemerataan jam kuliah &amp; SKS agar tidak menumpuk di satu hari.</small>
+            <div style="height: 270px;">
+                <canvas id="dailyLoadChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7 mb-4">
+        <div class="card card-custom p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-clock-rotate-left me-2 text-danger"></i> Efektivitas Kehadiran &amp; Keterlambatan per Slot</h5>
+            </div>
+            <small class="text-muted mb-3">Membandingkan tingkat Hadir Tepat Waktu, Terlambat, dan Alpa pada tiap jadwal untuk evaluasi jam kuliah.</small>
+            <div style="height: 270px;">
+                <canvas id="slotEffectivenessChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CHARTS ROW 2: UTILISASI RUANGAN & BEBAN DOSEN -->
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card card-custom p-4 h-100">
+            <h5 class="fw-bold mb-1"><i class="fa-solid fa-door-open me-2 text-danger"></i> Utilisasi Waktu &amp; Kapasitas Ruangan</h5>
+            <small class="text-muted mb-3">Perbandingan persentase jam terpakai vs okupansi kursi mahasiswa pada ruangan aktif.</small>
+            <div style="height: 240px;">
+                <canvas id="roomUtilChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6 mb-4">
+        <div class="card card-custom p-4 h-100">
+            <h5 class="fw-bold mb-1"><i class="fa-solid fa-chalkboard-user me-2 text-danger"></i> Beban Mengajar per Dosen (SKS &amp; Jam)</h5>
+            <small class="text-muted mb-3">Distribusi SKS dan total jam mengajar mingguan per dosen pengampu.</small>
+            <div style="height: 240px;">
+                <canvas id="lecturerLoadChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MATRIKS KETERSEDIAAN SLOT MINGGUAN -->
+<div class="card card-custom p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-0"><i class="fa-solid fa-table-cells me-2 text-danger"></i> Peta Ketersediaan Slot Mingguan (06:30 – 18:30)</h5>
+            <small class="text-muted">Klik tombol <strong>Plot</strong> pada slot kosong untuk langsung membuat jadwal di hari dan jam tersebut.</small>
+        </div>
+        <div class="d-flex gap-2 small">
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">Terisi</span>
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">Kosong (Hari Kerja)</span>
+            <span class="badge bg-light text-secondary border px-2 py-1">Akhir Pekan</span>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th style="min-width: 120px;">Rentang Jam</th>
+                    {% for _, day_label in dss.day_headers %}
+                    <th class="text-center">{{ day_label }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in dss.timetable_grid %}
+                <tr>
+                    <td class="fw-bold bg-light text-nowrap">{{ row.slot_label }}</td>
+                    {% for cell in row.cells %}
+                    <td class="slot-cell">
+                        {% if cell.occupied %}
+                            {% for s in cell.schedules %}
+                            <div class="slot-occupied {% if not loop.last %}mb-2{% endif %}">
+                                <div class="fw-bold text-danger">{{ s.course_code }} &bull; {{ s.room_code }}</div>
+                                <div class="text-dark fw-semibold text-truncate" title="{{ s.course_name }}">{{ s.course_name }}</div>
+                                <div class="text-muted">{{ s.start_hhmm }}–{{ s.end_hhmm }} &bull; {{ s.class_code }}</div>
+                                <div class="text-secondary">{{ s.lecturer_name }}</div>
+                                <div class="mt-1">
+                                    <span class="badge bg-white text-dark border">Hadir {{ s.attendance_rate }}%</span>
+                                    <span class="badge bg-white text-secondary border">{{ s.enrolled_count }}/{{ s.room_capacity }} Mhs</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="{% if cell.is_weekend %}slot-free-weekend{% elif cell.blocked_by_overlap %}bg-warning-subtle border border-warning-subtle rounded-2 p-2 text-center{% else %}slot-free{% endif %}">
+                                <div class="small fw-semibold {% if cell.is_weekend %}text-muted{% elif cell.blocked_by_overlap %}text-warning-emphasis{% else %}text-success{% endif %} mb-1">
+                                    {% if cell.blocked_by_overlap %}Irisan Jam{% elif cell.is_weekend %}Kosong{% else %}Tersedia{% endif %}
+                                </div>
+                                <a href="{{ url_for('admin.jadwal', plot=1, day=cell.day_of_week, start=row.start_hhmm, end=row.end_hhmm, room_id=dss.filters.selected_room_id or '') }}"
+                                   class="btn btn-xs btn-sm {% if cell.is_weekend %}btn-outline-secondary{% elif cell.blocked_by_overlap %}btn-outline-warning{% else %}btn-outline-success{% endif %} py-0 px-2"
+                                   style="font-size: 0.72rem;">
+                                    <i class="fa-solid fa-plus me-1"></i> Plot
+                                </a>
+                            </div>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- REKOMENDASI SLOT OPTIMAL & TABEL EFEKTIVITAS -->
+<div class="row">
+    <div class="col-lg-5 mb-4">
+        <div class="card card-custom p-4 h-100">
+            <h5 class="fw-bold mb-1"><i class="fa-solid fa-wand-magic-sparkles me-2 text-danger"></i> Rekomendasi Slot Optimal</h5>
+            <small class="text-muted mb-3">Urutan slot kosong Senin–Jumat berdasarkan kepadatan hari, jam kondusif, dan kapasitas ruang.</small>
+
+            <div class="list-group list-group-flush">
+                {% for rec in dss.recommendations %}
+                <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="fw-bold text-dark">
+                            {{ rec.day_label }}, {{ rec.slot_label }}
+                            <span class="badge bg-light text-dark border ms-1">{{ rec.room_code }}</span>
+                        </div>
+                        <small class="text-muted d-block">{{ rec.reason }} (Kap. {{ rec.capacity }} kursi)</small>
+                    </div>
+                    <div class="text-end text-nowrap">
+                        <span class="score-pill bg-success-subtle text-success d-inline-block mb-1">Skor {{ rec.score }}</span><br>
+                        <a href="{{ url_for('admin.jadwal', plot=1, day=rec.day_of_week, start=rec.start_hhmm, end=rec.end_hhmm, room_id=rec.room_id) }}"
+                           class="btn btn-sm btn-danger py-0 px-2" style="font-size: 0.75rem;">
+                            Plot Slot
+                        </a>
+                    </div>
+                </div>
+                {% else %}
+                <div class="text-center text-muted py-4">Tidak ada slot kosong yang memenuhi filter saat ini.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7 mb-4">
+        <div class="card card-custom p-4 h-100">
+            <h5 class="fw-bold mb-1"><i class="fa-solid fa-table-list me-2 text-danger"></i> Ringkasan Evaluasi Jadwal Terpasang</h5>
+            <small class="text-muted mb-3">Data historis presensi dan okupansi ruang per jadwal aktif.</small>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Mata Kuliah</th>
+                            <th>Hari &amp; Jam</th>
+                            <th>Ruang</th>
+                            <th>Okupansi</th>
+                            <th>Tepat Waktu</th>
+                            <th>Terlambat</th>
+                            <th>Alpa</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in dss.schedules %}
+                        <tr>
+                            <td>
+                                <strong>{{ s.course_code }}</strong><br>
+                                <span class="text-muted">{{ s.course_name }}</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-dark">{{ s.day_label }}</span><br>
+                                {{ s.start_hhmm }}–{{ s.end_hhmm }}
+                            </td>
+                            <td>{{ s.room_code }}</td>
+                            <td>
+                                <strong>{{ s.enrolled_count }}/{{ s.room_capacity }}</strong>
+                                <span class="text-muted">({{ s.occupancy_pct }}%)</span>
+                            </td>
+                            <td class="text-success fw-bold">{{ s.present_rate }}%</td>
+                            <td class="{% if s.late_rate >= 15 %}text-danger{% else %}text-warning{% endif %} fw-bold">{{ s.late_rate }}%</td>
+                            <td class="text-danger fw-bold">{{ s.absent_rate }}%</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">Belum ada jadwal yang sesuai filter.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const dailyLoad = {{ dss.daily_load|tojson }};
+const schedulesData = {{ dss.schedules|tojson }};
+const roomUtilData = {{ dss.room_utilization|tojson }};
+const lecturerData = {{ dss.lecturer_workload|tojson }};
+const kbmTimeline = {{ dss.kbm_effectiveness_timeline|tojson }};
+
+// 0. Efektivitas Waktu KBM lintas varian jam (06:30 - 18:30)
+new Chart(document.getElementById('kbmEffectivenessChart').getContext('2d'), {
+    data: {
+        labels: kbmTimeline.map(k => k.slot_label),
+        datasets: [
+            {
+                type: 'line',
+                label: 'Indeks Efektivitas KBM',
+                data: kbmTimeline.map(k => k.kbm_effectiveness_score),
+                borderColor: '#0f172a',
+                backgroundColor: '#0f172a',
+                borderWidth: 3,
+                tension: 0.35,
+                pointRadius: 5,
+                pointBackgroundColor: kbmTimeline.map(k => k.kbm_effectiveness_score >= 78 ? '#16a34a' : (k.kbm_effectiveness_score >= 65 ? '#0284c7' : '#dc2626')),
+                order: 0
+            },
+            {
+                type: 'bar',
+                label: 'Tepat Waktu (%)',
+                data: kbmTimeline.map(k => k.present_rate),
+                backgroundColor: 'rgba(34, 197, 94, 0.75)',
+                borderRadius: 4,
+                order: 1
+            },
+            {
+                type: 'bar',
+                label: 'Terlambat (%)',
+                data: kbmTimeline.map(k => k.late_rate),
+                backgroundColor: 'rgba(234, 179, 8, 0.78)',
+                borderRadius: 4,
+                order: 2
+            },
+            {
+                type: 'bar',
+                label: 'Alpa (%)',
+                data: kbmTimeline.map(k => k.absent_rate),
+                backgroundColor: 'rgba(239, 68, 68, 0.75)',
+                borderRadius: 4,
+                order: 3
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: { beginAtZero: true, max: 100 }
+        }
+    }
+});
+
+// 1. Beban Jam & SKS per Hari
+new Chart(document.getElementById('dailyLoadChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+        labels: dailyLoad.map(d => d.day_label),
+        datasets: [
+            {
+                label: 'Total Jam Kuliah',
+                data: dailyLoad.map(d => d.total_hours),
+                backgroundColor: dailyLoad.map(d => (d.day_of_week === 'SATURDAY' || d.day_of_week === 'SUNDAY') ? '#94a3b8' : '#b91c1c'),
+                borderRadius: 6
+            },
+            {
+                label: 'Total SKS',
+                data: dailyLoad.map(d => d.total_credits),
+                backgroundColor: '#1e293b',
+                borderRadius: 6
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: { beginAtZero: true }
+        }
+    }
+});
+
+// 2. Efektivitas Kehadiran per Slot Jadwal
+new Chart(document.getElementById('slotEffectivenessChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+        labels: schedulesData.map(s => `${s.day_label} ${s.start_hhmm} (${s.course_code})`),
+        datasets: [
+            {
+                label: 'Tepat Waktu (%)',
+                data: schedulesData.map(s => s.present_rate),
+                backgroundColor: '#22c55e',
+                borderRadius: 4
+            },
+            {
+                label: 'Terlambat (%)',
+                data: schedulesData.map(s => s.late_rate),
+                backgroundColor: '#eab308',
+                borderRadius: 4
+            },
+            {
+                label: 'Alpa (%)',
+                data: schedulesData.map(s => s.absent_rate),
+                backgroundColor: '#ef4444',
+                borderRadius: 4
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            x: { stacked: true },
+            y: { stacked: true, max: 100, beginAtZero: true }
+        }
+    }
+});
+
+// 3. Utilisasi Ruangan & Okupansi Kapasitas
+new Chart(document.getElementById('roomUtilChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+        labels: roomUtilData.map(r => `${r.room_code} (Kap. ${r.capacity})`),
+        datasets: [
+            {
+                label: 'Utilisasi Jam Operasional (%)',
+                data: roomUtilData.map(r => r.utilization_pct),
+                backgroundColor: '#0284c7',
+                borderRadius: 6
+            },
+            {
+                label: 'Okupansi Kapasitas Kursi (%)',
+                data: roomUtilData.map(r => r.capacity_usage_pct),
+                backgroundColor: '#f59e0b',
+                borderRadius: 6
+            }
+        ]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            x: { beginAtZero: true, max: 100 }
+        }
+    }
+});
+
+// 4. Beban Kerja Dosen
+new Chart(document.getElementById('lecturerLoadChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+        labels: lecturerData.map(l => l.full_name),
+        datasets: [
+            {
+                label: 'Total SKS',
+                data: lecturerData.map(l => l.total_credits),
+                backgroundColor: '#7c3aed',
+                borderRadius: 6
+            },
+            {
+                label: 'Total Jam/Minggu',
+                data: lecturerData.map(l => l.total_hours),
+                backgroundColor: '#0f172a',
+                borderRadius: 6
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: { beginAtZero: true }
+        }
+    }
+});
+</script>
+{% endblock %}
+

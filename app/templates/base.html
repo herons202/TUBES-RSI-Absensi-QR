@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Sistem Informasi Absensi Mahasiswa via QR Code{% endblock %}</title>
+    <!-- Bootstrap 5.3 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <style>
+        :root {
+            --brand-primary: #b91c1c;
+            --brand-dark: #0f172a;
+            --brand-slate: #1e293b;
+            --brand-light: #f8fafc;
+            --sidebar-width: 260px;
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f1f5f9;
+            color: #334155;
+            min-height: 100vh;
+        }
+        .sidebar {
+            width: var(--sidebar-width);
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 1000;
+            transition: all 0.3s;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.05);
+        }
+        .sidebar-brand {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .sidebar-brand h5 {
+            color: #fff;
+            font-weight: 700;
+            font-size: 1rem;
+            margin: 0;
+            letter-spacing: -0.5px;
+        }
+        .sidebar-brand small {
+            color: #94a3b8;
+            font-size: 0.75rem;
+        }
+        .nav-link {
+            color: #cbd5e1;
+            padding: 11px 20px;
+            font-size: 0.88rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-radius: 8px;
+            margin: 3px 12px;
+            transition: all 0.2s;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #fff;
+            background: rgba(185, 28, 28, 0.85);
+        }
+        .nav-link i {
+            width: 20px;
+            text-align: center;
+            font-size: 1.05rem;
+        }
+        .nav-section-title {
+            color: #64748b;
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 16px 22px 6px;
+        }
+        .main-content {
+            margin-left: var(--sidebar-width);
+            padding: 24px 30px;
+            min-height: 100vh;
+        }
+        .topbar {
+            background: #fff;
+            padding: 14px 24px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .card-custom {
+            background: #fff;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            margin-bottom: 24px;
+        }
+        .card-header-custom {
+            padding: 16px 20px;
+            background: #fff;
+            border-bottom: 1px solid #e2e8f0;
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .status-badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-block;
+        }
+        .badge-present { background: #dcfce7; color: #15803d; }
+        .badge-late { background: #fef9c3; color: #a16207; }
+        .badge-permitted { background: #e0f2fe; color: #0369a1; }
+        .badge-sick { background: #f3e8ff; color: #7e22ce; }
+        .badge-absent { background: #fee2e2; color: #b91c1c; }
+        .badge-not-recorded { background: #f1f5f9; color: #64748b; }
+        @media (max-width: 991px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.show { transform: translateX(0); }
+            .main-content { margin-left: 0; padding: 16px; }
+        }
+    </style>
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+
+{% if current_user %}
+<!-- SIDEBAR NAVIGATION -->
+<aside class="sidebar">
+    <div class="sidebar-brand">
+        <div class="d-flex align-items-center gap-2">
+            <div style="width: 38px; height: 38px; background: #b91c1c; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 1.1rem;">
+                <i class="fa-solid fa-qrcode"></i>
+            </div>
+            <div>
+                <h5>Absensi QR Code</h5>
+                <small>Telkom University DS</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="py-3">
+        {% if current_user.role_name == 'MAHASISWA' %}
+            <div class="nav-section-title">Menu Mahasiswa</div>
+            <a href="{{ url_for('mahasiswa.dashboard') }}" class="nav-link {% if request.endpoint == 'mahasiswa.dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-house"></i> Dashboard
+            </a>
+            <a href="{{ url_for('mahasiswa.jadwal') }}" class="nav-link {% if request.endpoint == 'mahasiswa.jadwal' %}active{% endif %}">
+                <i class="fa-solid fa-calendar-days"></i> Jadwal Kuliah
+            </a>
+            <a href="{{ url_for('mahasiswa.scan') }}" class="nav-link {% if request.endpoint == 'mahasiswa.scan' %}active{% endif %}" style="background: rgba(185, 28, 28, 0.2); color: #fca5a5;">
+                <i class="fa-solid fa-qrcode"></i> Pindai Presensi (Scan)
+            </a>
+            <a href="{{ url_for('mahasiswa.riwayat') }}" class="nav-link {% if request.endpoint == 'mahasiswa.riwayat' %}active{% endif %}">
+                <i class="fa-solid fa-clock-rotate-left"></i> Riwayat & Persentase
+            </a>
+            <a href="{{ url_for('mahasiswa.izin') }}" class="nav-link {% if request.endpoint == 'mahasiswa.izin' %}active{% endif %}">
+                <i class="fa-solid fa-file-medical"></i> Pengajuan Izin / Sakit
+            </a>
+
+        {% elif current_user.role_name == 'DOSEN' %}
+            <div class="nav-section-title">Menu Dosen Pengampu</div>
+            <a href="{{ url_for('dosen.dashboard') }}" class="nav-link {% if request.endpoint == 'dosen.dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-chart-pie"></i> Dashboard
+            </a>
+            <a href="{{ url_for('dosen.jadwal') }}" class="nav-link {% if 'jadwal' in request.endpoint or 'pertemuan' in request.endpoint or 'sesi' in request.endpoint %}active{% endif %}">
+                <i class="fa-solid fa-chalkboard-user"></i> Kelas & Pertemuan
+            </a>
+            <a href="{{ url_for('dosen.verifikasi_izin') }}" class="nav-link {% if request.endpoint == 'dosen.verifikasi_izin' %}active{% endif %}">
+                <i class="fa-solid fa-clipboard-check"></i> Verifikasi Izin / Sakit
+            </a>
+            <a href="{{ url_for('dosen.mahasiswa_kritis') }}" class="nav-link {% if request.endpoint == 'dosen.mahasiswa_kritis' %}active{% endif %}">
+                <i class="fa-solid fa-triangle-exclamation"></i> Mahasiswa Kategori Merah
+            </a>
+
+        {% elif current_user.role_name == 'ADMIN' %}
+            <div class="nav-section-title">Menu Administrator</div>
+            <a href="{{ url_for('admin.dashboard') }}" class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-gauge"></i> Dashboard Admin
+            </a>
+            <a href="{{ url_for('admin.users') }}" class="nav-link {% if request.endpoint == 'admin.users' %}active{% endif %}">
+                <i class="fa-solid fa-users-gear"></i> Manajemen Pengguna
+            </a>
+            <a href="{{ url_for('admin.akademik') }}" class="nav-link {% if request.endpoint == 'admin.akademik' %}active{% endif %}">
+                <i class="fa-solid fa-graduation-cap"></i> Data Akademik
+            </a>
+            <a href="{{ url_for('admin.jadwal') }}" class="nav-link {% if request.endpoint == 'admin.jadwal' %}active{% endif %}">
+                <i class="fa-solid fa-calendar-check"></i> Jadwal & Bentrok
+            </a>
+            <a href="{{ url_for('admin.persentase_absensi') }}" class="nav-link {% if request.endpoint == 'admin.persentase_absensi' %}active{% endif %}">
+                <i class="fa-solid fa-percent"></i> Persentase Absensi
+            </a>
+            <a href="{{ url_for('admin.plotting_jadwal') }}" class="nav-link {% if request.endpoint == 'admin.plotting_jadwal' %}active{% endif %}">
+                <i class="fa-solid fa-chart-column"></i> Plotting Jadwal (DSS)
+            </a>
+            <a href="{{ url_for('admin.hak_akses') }}" class="nav-link {% if request.endpoint == 'admin.hak_akses' %}active{% endif %}">
+                <i class="fa-solid fa-shield-halved"></i> Hak Akses (RBAC)
+            </a>
+            <a href="{{ url_for('admin.logs') }}" class="nav-link {% if request.endpoint == 'admin.logs' %}active{% endif %}">
+                <i class="fa-solid fa-list-check"></i> Log Audit Aktivitas
+            </a>
+
+        {% elif current_user.role_name == 'KAPRODI' %}
+            <div class="nav-section-title">Menu Pimpinan / Kaprodi</div>
+            <a href="{{ url_for('kaprodi.dashboard') }}" class="nav-link {% if request.endpoint == 'kaprodi.dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-chart-line"></i> Dashboard Pimpinan
+            </a>
+            <a href="{{ url_for('kaprodi.statistik') }}" class="nav-link {% if request.endpoint == 'kaprodi.statistik' %}active{% endif %}">
+                <i class="fa-solid fa-chart-simple"></i> Statistik Presensi
+            </a>
+            <a href="{{ url_for('kaprodi.rekap') }}" class="nav-link {% if request.endpoint == 'kaprodi.rekap' %}active{% endif %}">
+                <i class="fa-solid fa-table"></i> Rekapitulasi Prodi
+            </a>
+        {% endif %}
+
+        <div class="nav-section-title">Pengaturan Akun</div>
+        <a href="{{ url_for('auth.profile') }}" class="nav-link {% if request.endpoint == 'auth.profile' %}active{% endif %}">
+            <i class="fa-solid fa-user"></i> Profil Pengguna
+        </a>
+        <a href="{{ url_for('auth.logout') }}" class="nav-link text-danger">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar (Logout)
+        </a>
+    </div>
+</aside>
+{% endif %}
+
+<!-- MAIN CONTENT WRAPPER -->
+<main class="{% if current_user %}main-content{% else %}container py-5{% endif %}">
+    {% if current_user %}
+    <!-- TOPBAR -->
+    <header class="topbar">
+        <div class="d-flex align-items-center gap-3">
+            <button class="btn btn-sm btn-outline-secondary d-lg-none" onclick="document.querySelector('.sidebar').classList.toggle('show')">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div>
+                <h5 class="mb-0 fw-bold">{% block page_title %}Dashboard{% endblock %}</h5>
+                <small class="text-muted">Tugas Besar Rekayasa Sistem Informasi (CDK3FAB3)</small>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            <div class="text-end d-none d-sm-block">
+                <div class="fw-bold">{{ current_user.full_name }}</div>
+                <small class="badge bg-secondary">{{ current_user.role_name }} ({{ current_user.identity_number }})</small>
+            </div>
+            <a href="{{ url_for('auth.profile') }}" class="btn btn-light border rounded-circle" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;">
+                <i class="fa-solid fa-user text-secondary"></i>
+            </a>
+        </div>
+    </header>
+    {% endif %}
+
+    <!-- FLASH MESSAGES -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+            <div class="d-flex align-items-center gap-2">
+                {% if category == 'success' %}
+                    <i class="fa-solid fa-circle-check fs-5"></i>
+                {% elif category == 'danger' %}
+                    <i class="fa-solid fa-circle-exclamation fs-5"></i>
+                {% elif category == 'warning' %}
+                    <i class="fa-solid fa-triangle-exclamation fs-5"></i>
+                {% else %}
+                    <i class="fa-solid fa-circle-info fs-5"></i>
+                {% endif %}
+                <div>{{ message }}</div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- BODY CONTENT -->
+    {% block content %}{% endblock %}
+
+    {% if current_user %}
+    <footer class="mt-5 py-3 text-center text-muted border-top" style="font-size: 0.8rem;">
+        <div>Sistem Informasi Absensi Mahasiswa via QR Code &copy; 2026. Kelompok RSI Prodi S1 Sains Data, Telkom University.</div>
+        <div class="text-secondary mt-1">Diturunkan dari Dokumen Spesifikasi SRS (IEEE Std 830-1998) & UML Konsisten FR-01 s.d. FR-21.</div>
+    </footer>
+    {% endif %}
+</main>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Pure JS QR Code Library -->
+<script src="{{ url_for('static', filename='js/qrcode.min.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
+

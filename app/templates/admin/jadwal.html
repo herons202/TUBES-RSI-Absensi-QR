@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Jadwal & Deteksi Bentrok{% endblock %}
+
+{% block content %}
+<div class="card card-custom p-4">
+    <div class="card-header-custom px-0 pt-0">
+        <div>
+            <h5 class="mb-1 fw-bold"><i class="fa-solid fa-calendar-check me-2 text-danger"></i> Manajemen Jadwal & Deteksi Bentrok (UC-14 / FR-14 / AC-09)</h5>
+            <small class="text-muted">Sistem secara otomatis mendeteksi konflik ruangan, dosen pengampu, atau kelas pada slot waktu yang sama.</small>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('admin.plotting_jadwal') }}" class="btn btn-outline-dark btn-sm">
+                <i class="fa-solid fa-chart-column me-1"></i> Visualisasi Plotting (DSS)
+            </a>
+            <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#addScheduleModal">
+                <i class="fa-solid fa-plus me-1"></i> Buat Jadwal Baru
+            </button>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Hari</th>
+                    <th>Jam Perkuliahan</th>
+                    <th>Mata Kuliah</th>
+                    <th>Kelas</th>
+                    <th>Ruang</th>
+                    <th>Dosen Pengampu</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in schedules %}
+                <tr>
+                    <td><span class="badge bg-dark">{{ s.day_of_week }}</span></td>
+                    <td><strong>{{ s.start_time|time_format }} - {{ s.end_time|time_format }}</strong></td>
+                    <td>
+                        <strong>{{ s.course_name }}</strong><br>
+                        <small class="text-muted">{{ s.course_code }} ({{ s.credits }} SKS)</small>
+                    </td>
+                    <td><span class="badge bg-light text-dark border">{{ s.class_code }}</span></td>
+                    <td>
+                        <strong>{{ s.room_code }}</strong><br>
+                        <small class="text-muted">{{ s.building }}</small>
+                    </td>
+                    <td>{{ s.lecturer_name }}</td>
+                    <td><span class="badge bg-success">TERJADWAL</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL BUAT JADWAL -->
+<div class="modal fade" id="addScheduleModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Buat Jadwal Perkuliahan Baru</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Mata Kuliah</label>
+                        <select name="course_id" class="form-select" required>
+                            {% for c in courses %}
+                            <option value="{{ c.course_id }}">{{ c.course_code }} - {{ c.course_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Dosen Pengampu</label>
+                        <select name="lecturer_id" class="form-select" required>
+                            {% for l in lecturers %}
+                            <option value="{{ l.lecturer_id }}">{{ l.full_name }} ({{ l.nip }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Kelas</label>
+                        <select name="class_id" class="form-select" required>
+                            {% for cl in classes %}
+                            <option value="{{ cl.class_id }}">{{ cl.class_code }} - {{ cl.class_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Ruangan</label>
+                        <select name="room_id" id="modalRoomId" class="form-select" required>
+                            {% for r in rooms %}
+                            <option value="{{ r.room_id }}">{{ r.room_code }} - {{ r.room_name }} ({{ r.building }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Preset Varian Jam KBM (Opsional)</label>
+                        <select id="modalSlotPreset" class="form-select form-select-sm">
+                            <option value="">-- Pilih Varian Slot Jam (06:30 s.d. 18:30) --</option>
+                            <option value="06:30|08:30">06:30 - 08:30</option>
+                            <option value="07:30|09:30">07:30 - 09:30</option>
+                            <option value="08:30|10:30">08:30 - 10:30</option>
+                            <option value="09:30|11:30">09:30 - 11:30</option>
+                            <option value="10:30|12:30">10:30 - 12:30</option>
+                            <option value="11:30|13:30">11:30 - 13:30</option>
+                            <option value="12:30|14:30">12:30 - 14:30</option>
+                            <option value="13:30|15:30">13:30 - 15:30</option>
+                            <option value="14:30|16:30">14:30 - 16:30</option>
+                            <option value="15:30|17:30">15:30 - 17:30</option>
+                            <option value="16:30|18:30">16:30 - 18:30</option>
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label small fw-semibold">Hari</label>
+                            <select name="day_of_week" id="modalDayOfWeek" class="form-select" required>
+                                <option value="MONDAY">Senin (MONDAY)</option>
+                                <option value="TUESDAY">Selasa (TUESDAY)</option>
+                                <option value="WEDNESDAY">Rabu (WEDNESDAY)</option>
+                                <option value="THURSDAY">Kamis (THURSDAY)</option>
+                                <option value="FRIDAY">Jumat (FRIDAY)</option>
+                                <option value="SATURDAY">Sabtu (SATURDAY)</option>
+                                <option value="SUNDAY">Minggu (SUNDAY)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label small fw-semibold">Mulai</label>
+                            <input type="time" name="start_time" id="modalStartTime" class="form-control" value="08:00" required>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label small fw-semibold">Selesai</label>
+                            <input type="time" name="end_time" id="modalEndTime" class="form-control" value="10:30" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger">Simpan & Periksa Bentrok</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const presetSelect = document.getElementById('modalSlotPreset');
+    if (presetSelect) {
+        presetSelect.addEventListener('change', () => {
+            if (!presetSelect.value) return;
+            const [s, e] = presetSelect.value.split('|');
+            document.getElementById('modalStartTime').value = s;
+            document.getElementById('modalEndTime').value = e;
+        });
+    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('plot') === '1') {
+        const day = params.get('day');
+        const start = params.get('start');
+        const end = params.get('end');
+        const roomId = params.get('room_id');
+        if (day) document.getElementById('modalDayOfWeek').value = day;
+        if (start) document.getElementById('modalStartTime').value = start;
+        if (end) document.getElementById('modalEndTime').value = end;
+        if (roomId) document.getElementById('modalRoomId').value = roomId;
+        const modalEl = document.getElementById('addScheduleModal');
+        if (modalEl && window.bootstrap) {
+            new bootstrap.Modal(modalEl).show();
+        }
+    }
+});
+</script>
+{% endblock %}
+

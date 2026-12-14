@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Pengajuan Izin / Sakit{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- FORM PENGAJUAN (UC-09 / FR-09) -->
+    <div class="col-lg-5 mb-4">
+        <div class="card card-custom p-4">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-file-circle-plus me-2 text-danger"></i> Formulir Pengajuan (UC-09)</h5>
+            <form method="POST" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Pilih Pertemuan Perkuliahan</label>
+                    <select name="meeting_id" class="form-select" required>
+                        <option value="">-- Pilih Pertemuan --</option>
+                        {% for m in meetings %}
+                        <option value="{{ m.meeting_id }}">
+                            {{ m.course_name }} - P-{{ m.meeting_number }} ({{ m.meeting_date }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Jenis Pengajuan</label>
+                    <select name="submission_type" class="form-select" required>
+                        <option value="SICK">Sakit (SICK)</option>
+                        <option value="PERMISSION">Izin / Dispensasi (PERMISSION)</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Alasan Lengkap</label>
+                    <textarea name="reason" class="form-control" rows="3" placeholder="Tuliskan keterangan sakit atau izin secara detail..." required></textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Unggah Dokumen Bukti (Surat Dokter / Dispensasi)</label>
+                    <input type="file" name="document" class="form-control" accept=".pdf,.png,.jpg,.jpeg">
+                    <small class="text-muted" style="font-size: 0.72rem;">Format: PDF, PNG, JPG, JPEG (Maks 16MB)</small>
+                </div>
+
+                <button type="submit" class="btn btn-danger w-100 fw-bold">
+                    <i class="fa-solid fa-paper-plane me-1"></i> Kirim Pengajuan
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- DAFTAR RIWAYAT PENGAJUAN -->
+    <div class="col-lg-7">
+        <div class="card card-custom p-4">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-clock-rotate-left me-2 text-danger"></i> Status Pengajuan Anda</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Pertemuan</th>
+                            <th>Jenis</th>
+                            <th>Alasan</th>
+                            <th>Dokumen</th>
+                            <th>Status Verifikasi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sub in submissions %}
+                        <tr>
+                            <td>
+                                <strong>{{ sub.course_name }}</strong><br>
+                                <small class="text-muted">P-{{ sub.meeting_number }} &bull; {{ sub.meeting_date }}</small>
+                            </td>
+                            <td>
+                                {% if sub.submission_type == 'SICK' %}
+                                    <span class="badge badge-sick">Sakit</span>
+                                {% else %}
+                                    <span class="badge badge-permitted">Izin</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="small">{{ sub.reason }}</div>
+                                {% if sub.verification_note %}
+                                    <small class="text-secondary d-block mt-1"><em>Catatan: {{ sub.verification_note }}</em></small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if sub.document_path %}
+                                    <a href="{{ url_for('static', filename='uploads/leave_docs/' ~ sub.document_path) }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                                        <i class="fa-solid fa-file-pdf"></i> Lihat
+                                    </a>
+                                {% else %}
+                                    <span class="text-muted small">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if sub.submission_status == 'PENDING' %}
+                                    <span class="badge bg-warning text-dark">Menunggu Verifikasi</span>
+                                {% elif sub.submission_status == 'APPROVED' %}
+                                    <span class="badge bg-success">Disetujui</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Ditolak</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">Belum ada riwayat pengajuan izin atau sakit.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

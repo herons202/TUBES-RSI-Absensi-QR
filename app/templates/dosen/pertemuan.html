@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Pertemuan Perkuliahan{% endblock %}
+
+{% block content %}
+<div class="card card-custom p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center">
+        <div>
+            <span class="badge bg-danger mb-1">{{ schedule.course_code }}</span>
+            <h4 class="fw-bold mb-0">{{ schedule.course_name }}</h4>
+            <small class="text-muted">Kelas: <strong>{{ schedule.class_code }}</strong> &bull; Ruang: <strong>{{ schedule.room_code }}</strong></small>
+        </div>
+        <div class="mt-2 mt-md-0">
+            <button class="btn btn-outline-danger btn-sm me-2" data-bs-toggle="modal" data-bs-target="#addMeetingModal">
+                <i class="fa-solid fa-plus me-1"></i> Tambah Pertemuan Baru
+            </button>
+            <a href="{{ url_for('dosen.rekap', class_id=schedule.class_id) }}" class="btn btn-outline-dark btn-sm">
+                <i class="fa-solid fa-table me-1"></i> Rekap Kelas
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- DAFTAR PERTEMUAN -->
+<div class="card card-custom p-4">
+    <h5 class="fw-bold mb-3"><i class="fa-solid fa-list-ol me-2 text-danger"></i> Daftar 6 Pertemuan (Topic-1 s.d. Topic-6)</h5>
+    
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr class="text-center">
+                    <th style="width: 70px;">Pertemuan</th>
+                    <th>Tanggal</th>
+                    <th class="text-start">Topik / Rencana Pembelajaran</th>
+                    <th>Status Pertemuan</th>
+                    <th>Status Sesi Presensi</th>
+                    <th>Jumlah Presensi</th>
+                    <th>Aksi Dosen</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in meetings %}
+                <tr>
+                    <td class="text-center fw-bold">P-{{ m.meeting_number }}</td>
+                    <td class="text-center">{{ m.meeting_date }}</td>
+                    <td class="text-start"><strong>{{ m.topic }}</strong></td>
+                    <td class="text-center">
+                        {% if m.meeting_status == 'COMPLETED' %}
+                            <span class="badge bg-secondary">Selesai (Completed)</span>
+                        {% elif m.meeting_status == 'ONGOING' %}
+                            <span class="badge bg-success">Berlangsung (Ongoing)</span>
+                        {% else %}
+                            <span class="badge bg-light text-dark border">Direncanakan</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        {% if m.session_status == 'ACTIVE' %}
+                            <span class="badge bg-success px-3 py-1">SESI AKTIF</span>
+                        {% elif m.session_status == 'CLOSED' %}
+                            <span class="badge bg-secondary">Ditutup</span>
+                        {% elif m.session_status == 'CANCELLED' %}
+                            <span class="badge bg-danger">Dibatalkan</span>
+                        {% else %}
+                            <span class="badge bg-light text-muted border">Belum Dibuka</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-primary-subtle text-primary">{{ m.attendance_count }} Data</span>
+                    </td>
+                    <td class="text-center">
+                        {% if m.session_status == 'ACTIVE' %}
+                            <a href="{{ url_for('dosen.qr_display', session_id=m.session_id) }}" class="btn btn-sm btn-danger me-1 shadow-sm">
+                                <i class="fa-solid fa-display me-1"></i> Layar QR
+                            </a>
+                            <a href="{{ url_for('dosen.realtime', session_id=m.session_id) }}" class="btn btn-sm btn-success me-1">
+                                <i class="fa-solid fa-users-viewfinder me-1"></i> Live Pantau
+                            </a>
+                        {% elif m.session_id %}
+                            <a href="{{ url_for('dosen.realtime', session_id=m.session_id) }}" class="btn btn-sm btn-outline-dark me-1">
+                                <i class="fa-solid fa-eye me-1"></i> Hasil Presensi
+                            </a>
+                            <a href="{{ url_for('dosen.sesi_buka', meeting_id=m.meeting_id) }}" class="btn btn-sm btn-outline-danger">
+                                Buka Ulang
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('dosen.sesi_buka', meeting_id=m.meeting_id) }}" class="btn btn-sm btn-danger shadow-sm">
+                                <i class="fa-solid fa-qrcode me-1"></i> Buka Sesi Presensi
+                            </a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH PERTEMUAN -->
+<div class="modal fade" id="addMeetingModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Tambah Pertemuan Kuliah</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Pertemuan Ke-</label>
+                        <input type="number" name="meeting_number" class="form-control" min="1" max="20" required value="{{ (meetings|length) + 1 }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Tanggal Pertemuan</label>
+                        <input type="date" name="meeting_date" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Topik Perkuliahan</label>
+                        <input type="text" name="topic" class="form-control" placeholder="Contoh: Implementasi Sistem Basis Data" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger">Simpan Pertemuan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

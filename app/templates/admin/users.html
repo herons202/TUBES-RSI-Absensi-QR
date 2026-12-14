@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Manajemen Pengguna{% endblock %}
+
+{% block content %}
+<div class="card card-custom p-4">
+    <div class="card-header-custom px-0 pt-0">
+        <div>
+            <h5 class="mb-1 fw-bold"><i class="fa-solid fa-users-gear me-2 text-danger"></i> Pengelolaan Pengguna Sistem (UC-12 / FR-12)</h5>
+            <small class="text-muted">Kelola akun Mahasiswa, Dosen, Admin, dan Kaprodi beserta status aktivasinya.</small>
+        </div>
+        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#addUserModal">
+            <i class="fa-solid fa-user-plus me-1"></i> Tambah Pengguna Baru
+        </button>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>No</th>
+                    <th>Nomor Identitas (NIM/NIP)</th>
+                    <th>Nama Lengkap</th>
+                    <th>Email</th>
+                    <th>Peran (Role)</th>
+                    <th>Program Studi</th>
+                    <th>Status Akun</th>
+                    <th class="text-end">Aksi Admin</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td><strong>{{ u.identity_number }}</strong></td>
+                    <td>{{ u.full_name }}</td>
+                    <td>{{ u.email }}</td>
+                    <td>
+                        {% if u.role_name == 'ADMIN' %}
+                            <span class="badge bg-primary">{{ u.role_name }}</span>
+                        {% elif u.role_name == 'DOSEN' %}
+                            <span class="badge bg-success">{{ u.role_name }}</span>
+                        {% elif u.role_name == 'MAHASISWA' %}
+                            <span class="badge bg-danger">{{ u.role_name }}</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">{{ u.role_name }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ u.program_name or '-' }}</td>
+                    <td>
+                        {% if u.account_status == 'ACTIVE' %}
+                            <span class="badge bg-success">AKTIF</span>
+                        {% elif u.account_status == 'LOCKED' %}
+                            <span class="badge bg-danger">TERKUNCI</span>
+                        {% else %}
+                            <span class="badge bg-secondary">NONAKTIF</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <form method="POST" class="d-inline" onsubmit="return confirm('Ganti status keaktifan akun ini?');">
+                            <input type="hidden" name="action" value="toggle_status">
+                            <input type="hidden" name="target_user_id" value="{{ u.user_id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary me-1" title="Toggle Status">
+                                <i class="fa-solid fa-power-off"></i>
+                            </button>
+                        </form>
+                        <form method="POST" class="d-inline" onsubmit="return confirm('Reset kata sandi pengguna ini ke default (password123)?');">
+                            <input type="hidden" name="action" value="reset_password">
+                            <input type="hidden" name="identity_number" value="{{ u.identity_number }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Reset Kata Sandi">
+                                <i class="fa-solid fa-key"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH PENGGUNA -->
+<div class="modal fade" id="addUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                <input type="hidden" name="action" value="create_user">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Tambah Pengguna Baru</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Peran (Role)</label>
+                        <select name="role_id" id="newRoleSelect" class="form-select" required onchange="toggleRoleFields(this.value)">
+                            {% for r in roles %}
+                            <option value="{{ r.role_id }}">{{ r.role_name }} - {{ r.description }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nomor Identitas (NIM / NIP / ID)</label>
+                        <input type="text" name="identity_number" class="form-control" placeholder="Contoh: 103052400099" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nama Lengkap</label>
+                        <input type="text" name="full_name" class="form-control" placeholder="Nama Lengkap dengan Gelar" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Email</label>
+                        <input type="email" name="email" class="form-control" placeholder="user@university.ac.id" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nomor Telepon</label>
+                        <input type="text" name="phone" class="form-control" placeholder="08xxxxxxxxxx">
+                    </div>
+
+                    <div id="studentFields">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label small fw-semibold">Angkatan</label>
+                                <input type="number" name="cohort_year" class="form-control" value="2024">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label small fw-semibold">Kelas</label>
+                                <input type="text" name="current_class" class="form-control" value="DS-48-01">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger">Simpan Pengguna</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleRoleFields(val) {
+    const stField = document.getElementById('studentFields');
+    stField.style.display = (val === '3') ? 'block' : 'none';
+}
+</script>
+{% endblock %}
+

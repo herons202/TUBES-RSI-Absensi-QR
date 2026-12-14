@@ -1,0 +1,20 @@
+# Rahasia & konfigurasi lokal
+.env
+
+# Lingkungan Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Database lokal (dibuat otomatis saat aplikasi pertama kali dijalankan)
+*.db
+*.sqlite3
+
+# Berkas unggahan pengguna
+app/static/uploads/
+
+# Editor & berkas sementara
+.vscode/
+Trash/
+~$*

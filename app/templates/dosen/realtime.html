@@ -1,0 +1,259 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Pemantauan Kehadiran Real-Time{% endblock %}
+
+{% block content %}
+<div class="card card-custom p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center">
+        <div>
+            <span class="badge bg-danger mb-1">{{ data.session.course_code }}</span>
+            <h4 class="fw-bold mb-0">Pertemuan ke-{{ data.session.meeting_number }}: {{ data.session.topic }}</h4>
+            <small class="text-muted">Kelas: <strong>{{ data.session.class_code }}</strong> &bull; Sesi ID: #{{ data.session.session_id }}</small>
+        </div>
+        <div class="d-flex gap-2 mt-2 mt-md-0">
+            {% if data.session.session_status == 'ACTIVE' %}
+                <a href="{{ url_for('dosen.qr_display', session_id=data.session.session_id) }}" class="btn btn-danger btn-sm shadow-sm" target="_blank">
+                    <i class="fa-solid fa-qrcode me-1"></i> Tampilkan QR Proyektor
+                </a>
+                <form method="POST" action="{{ url_for('dosen.sesi_tutup', session_id=data.session.session_id) }}" onsubmit="return confirm('Tutup sesi dan catat mahasiswa yang belum hadir sebagai Alpa?');">
+                    <button type="submit" class="btn btn-dark btn-sm">
+                        <i class="fa-solid fa-stop me-1"></i> Tutup Sesi
+                    </button>
+                </form>
+            {% else %}
+                <span class="badge bg-secondary p-2">Status Sesi: {{ data.session.session_status }}</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- LIVE METRIC BADGES -->
+<div class="row mb-4">
+    <div class="col-md-2 col-sm-4 col-6 mb-2">
+        <div class="card card-custom p-3 text-center border-bottom border-3 border-primary">
+            <small class="text-muted small">Total Peserta</small>
+            <h4 class="fw-bold mb-0 mt-1">{{ data.total_enrolled }}</h4>
+        </div>
+    </div>
+    <div class="col-md-2 col-sm-4 col-6 mb-2">
+        <div class="card card-custom p-3 text-center border-bottom border-3 border-success">
+            <small class="text-muted small">Hadir (Tepat Waktu)</small>
+            <h4 class="fw-bold mb-0 mt-1 text-success">{{ data.counts.PRESENT }}</h4>
+        </div>
+    </div>
+    <div class="col-md-2 col-sm-4 col-6 mb-2">
+        <div class="card card-custom p-3 text-center border-bottom border-3 border-warning">
+            <small class="text-muted small">Terlambat</small>
+            <h4 class="fw-bold mb-0 mt-1 text-warning">{{ data.counts.LATE }}</h4>
+        </div>
+    </div>
+    <div class="col-md-2 col-sm-4 col-6 mb-2">
+        <div class="card card-custom p-3 text-center border-bottom border-3 border-info">
+            <small class="text-muted small">Izin (Permitted)</small>
+            <h4 class="fw-bold mb-0 mt-1 text-info">{{ data.counts.PERMITTED }}</h4>
+        </div>
+    </div>
+    <div class="col-md-2 col-sm-4 col-6 mb-2">
+        <div class="card card-custom p-3 text-center border-bottom border-3 border-purple" style="border-color: #a855f7 !important;">
+            <small class="text-muted small">Sakit (Sick)</small>
+            <h4 class="fw-bold mb-0 mt-1" style="color: #9333ea;">{{ data.counts.SICK }}</h4>
+        </div>
+    </div>
+    <div class="col-md-2 col-sm-4 col-6 mb-2">
+        <div class="card card-custom p-3 text-center border-bottom border-3 border-danger">
+            <small class="text-muted small">Alpa / Belum Absen</small>
+            <h4 class="fw-bold mb-0 mt-1 text-danger">{{ data.counts.ABSENT + data.counts.NOT_RECORDED }}</h4>
+        </div>
+    </div>
+</div>
+
+<!-- LIVE ATTENDANCE TABLE (UC-07, UC-08) -->
+<div class="card card-custom p-4">
+    <div class="card-header-custom px-0 pt-0">
+        <div>
+            <h5 class="mb-0 fw-bold"><i class="fa-solid fa-users-viewfinder me-2 text-danger"></i> Daftar Kehadiran Mahasiswa (Live Refresh)</h5>
+            <small class="text-muted">Dosen dapat melakukan input manual atau koreksi status dengan riwayat audit (BR-06, BR-08).</small>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary" onclick="window.location.reload();">
+            <i class="fa-solid fa-arrows-rotate me-1"></i> Refresh Manual
+        </button>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>No</th>
+                    <th>NIM</th>
+                    <th>Nama Mahasiswa</th>
+                    <th>Waktu Presensi</th>
+                    <th>Metode</th>
+                    <th>Status Presensi</th>
+                    <th class="text-end">Aksi Dosen</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for st in data.students %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td><strong>{{ st.nim }}</strong></td>
+                    <td>{{ st.full_name }}</td>
+                    <td>{{ st.attendance_time|datetime_format if st.attendance_time else '-' }}</td>
+                    <td>
+                        {% if st.recording_method == 'QR' %}
+                            <span class="badge bg-dark"><i class="fa-solid fa-qrcode me-1"></i> QR</span>
+                        {% elif st.recording_method == 'MANUAL' %}
+                            <span class="badge bg-secondary">Manual</span>
+                        {% elif st.recording_method == 'SUBMISSION' %}
+                            <span class="badge bg-info">Pengajuan</span>
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if st.effective_status == 'PRESENT' %}
+                            <span class="status-badge badge-present">HADIR</span>
+                        {% elif st.effective_status == 'LATE' %}
+                            <span class="status-badge badge-late">TERLAMBAT</span>
+                        {% elif st.effective_status == 'PERMITTED' %}
+                            <span class="status-badge badge-permitted">IZIN</span>
+                        {% elif st.effective_status == 'SICK' %}
+                            <span class="status-badge badge-sick">SAKIT</span>
+                        {% elif st.effective_status == 'ABSENT' %}
+                            <span class="status-badge badge-absent">ALPA</span>
+                        {% else %}
+                            <span class="status-badge badge-not-recorded">BELUM HADIR</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if st.attendance_id %}
+                            <!-- TOMBOL KOREKSI STATUS (UC-08) -->
+                            <button class="btn btn-sm btn-outline-dark" onclick="openKoreksiModal({{ st.attendance_id }}, '{{ st.full_name }}', '{{ st.effective_status }}')">
+                                <i class="fa-solid fa-pen-to-square me-1"></i> Koreksi
+                            </button>
+                        {% else %}
+                            <!-- TOMBOL INPUT MANUAL (UC-08) -->
+                            <button class="btn btn-sm btn-outline-danger" onclick="openManualModal({{ st.student_id }}, '{{ st.full_name }}')">
+                                <i class="fa-solid fa-plus me-1"></i> Catat Manual
+                            </button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL KOREKSI STATUS (UC-08 / BR-06 / BR-08) -->
+<div class="modal fade" id="koreksiModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                <input type="hidden" name="action" value="koreksi">
+                <input type="hidden" name="attendance_id" id="koreksiAttId">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Koreksi Status Presensi (UC-08)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-3">Sesuai aturan <strong>BR-06</strong> dan <strong>BR-08</strong>, setiap perubahan status wajib disertai alasan dan akan dicatat pada riwayat audit sistem.</p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nama Mahasiswa</label>
+                        <input type="text" id="koreksiStudentName" class="form-control bg-light" disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Status Baru</label>
+                        <select name="new_status" id="koreksiNewStatus" class="form-select" required>
+                            <option value="PRESENT">HADIR (PRESENT)</option>
+                            <option value="LATE">TERLAMBAT (LATE)</option>
+                            <option value="PERMITTED">IZIN (PERMITTED)</option>
+                            <option value="SICK">SAKIT (SICK)</option>
+                            <option value="ABSENT">ALPA (ABSENT)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Alasan Perubahan (Wajib)</label>
+                        <textarea name="reason" class="form-control" rows="3" placeholder="Contoh: Mahasiswa hadir tepat waktu tetapi terkendala kamera ponsel saat scan QR." required minlength="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger">Simpan Koreksi Status</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL INPUT MANUAL (UC-08) -->
+<div class="modal fade" id="manualModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                <input type="hidden" name="action" value="manual_attendance">
+                <input type="hidden" name="student_id" id="manualStudentId">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Pencatatan Presensi Manual</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nama Mahasiswa</label>
+                        <input type="text" id="manualStudentName" class="form-control bg-light" disabled>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Status Presensi</label>
+                        <select name="status" class="form-select" required>
+                            <option value="PRESENT">HADIR (PRESENT)</option>
+                            <option value="LATE">TERLAMBAT (LATE)</option>
+                            <option value="PERMITTED">IZIN (PERMITTED)</option>
+                            <option value="SICK">SAKIT (SICK)</option>
+                            <option value="ABSENT">ALPA (ABSENT)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Catatan / Alasan</label>
+                        <input type="text" name="notes" class="form-control" placeholder="Pencatatan manual oleh dosen di kelas">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger">Simpan Presensi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openKoreksiModal(attId, studentName, currStatus) {
+    document.getElementById('koreksiAttId').value = attId;
+    document.getElementById('koreksiStudentName').value = studentName;
+    document.getElementById('koreksiNewStatus').value = currStatus;
+    new bootstrap.Modal(document.getElementById('koreksiModal')).show();
+}
+
+function openManualModal(studentId, studentName) {
+    document.getElementById('manualStudentId').value = studentId;
+    document.getElementById('manualStudentName').value = studentName;
+    new bootstrap.Modal(document.getElementById('manualModal')).show();
+}
+
+// Auto poll refresh setiap 8 detik jika sesi aktif
+{% if data.session.session_status == 'ACTIVE' %}
+setInterval(() => {
+    fetch('/api/attendance/session/{{ data.session.session_id }}/realtime')
+        .then(r => r.json())
+        .then(res => {
+            if (res.success && res.data.recorded_count !== {{ data.recorded_count }}) {
+                window.location.reload();
+            }
+        }).catch(e => console.log(e));
+}, 8000);
+{% endif %}
+</script>
+{% endblock %}
+

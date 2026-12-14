@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Pengaturan Persentase Absensi Mahasiswa{% endblock %}
+
+{% block content %}
+<div class="card card-custom p-4">
+    <div class="card-header-custom px-0 pt-0">
+        <div>
+            <h5 class="mb-1 fw-bold"><i class="fa-solid fa-percent me-2 text-danger"></i> Persentase Kehadiran Mahasiswa</h5>
+            <small class="text-muted">
+                Admin dapat menetapkan persentase kehadiran mahasiswa per mata kuliah secara manual.
+                Nilai yang ditetapkan admin menggantikan hasil perhitungan otomatis di seluruh rekap, dashboard, dan ekspor.
+                Klik <strong>Reset</strong> untuk kembali ke perhitungan otomatis. Ambang batas peringatan: {{ min_percentage }}%.
+            </small>
+        </div>
+    </div>
+
+    <!-- FILTER -->
+    <form method="GET" class="row g-2 mb-3">
+        <div class="col-md-5">
+            <select name="schedule_id" class="form-select form-select-sm">
+                <option value="">-- Semua Mata Kuliah / Kelas --</option>
+                {% for sc in schedules %}
+                <option value="{{ sc.schedule_id }}" {% if selected_schedule == sc.schedule_id %}selected{% endif %}>
+                    {{ sc.course_code }} - {{ sc.course_name }} ({{ sc.class_code }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <input type="text" name="q" value="{{ keyword }}" class="form-control form-control-sm" placeholder="Cari NIM / nama mahasiswa">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-sm btn-outline-danger w-100">Filter</button>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>NIM</th>
+                    <th>Nama Mahasiswa</th>
+                    <th>Mata Kuliah</th>
+                    <th class="text-center">Hadir / Pertemuan</th>
+                    <th class="text-center">Otomatis</th>
+                    <th class="text-center">Berlaku</th>
+                    <th style="min-width: 400px;">Ubah Persentase</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rows %}
+                <tr>
+                    <td><strong>{{ r.nim }}</strong></td>
+                    <td>{{ r.full_name }}</td>
+                    <td>{{ r.course_code }} - {{ r.course_name }}<br><small class="text-muted">{{ r.class_code }}</small></td>
+                    <td class="text-center">{{ r.attended }} / {{ r.total_held }}</td>
+                    <td class="text-center text-muted">{{ r.calculated_percentage }}%</td>
+                    <td class="text-center">
+                        <strong class="{% if r.is_warning %}text-danger{% else %}text-success{% endif %}">{{ r.percentage }}%</strong>
+                        {% if r.is_overridden %}
+                            <br><span class="badge bg-warning text-dark" title="{{ r.override_reason or '' }}">Diatur Admin</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <form method="POST" class="d-flex gap-1 align-items-center">
+                            <input type="hidden" name="student_id" value="{{ r.student_id }}">
+                            <input type="hidden" name="schedule_id" value="{{ r.schedule_id }}">
+                            <div class="input-group input-group-sm flex-nowrap" style="width: 125px; flex: 0 0 125px;">
+                                <input type="number" name="percentage" class="form-control text-end px-2" min="0" max="100" step="0.1"
+                                       style="min-width: 80px;" value="{{ r.percentage }}" required>
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <input type="text" name="reason" class="form-control form-control-sm" placeholder="Alasan (opsional)"
+                                   value="{{ r.override_reason or '' }}">
+                            <button type="submit" name="action" value="set" class="btn btn-sm btn-danger" title="Simpan">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                            </button>
+                            {% if r.is_overridden %}
+                            <button type="submit" name="action" value="reset" formnovalidate class="btn btn-sm btn-outline-secondary" title="Kembalikan ke perhitungan otomatis">
+                                Reset
+                            </button>
+                            {% endif %}
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">Tidak ada data mahasiswa.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,229 @@
+{% extends 'base.html' %}
+
+{% block page_title %}Data Akademik{% endblock %}
+
+{% block content %}
+<div class="card card-custom p-4">
+    <div class="card-header-custom px-0 pt-0">
+        <div>
+            <h5 class="mb-1 fw-bold"><i class="fa-solid fa-graduation-cap me-2 text-danger"></i> Master Data Akademik (UC-13 / FR-13)</h5>
+            <small class="text-muted">Pengelolaan Program Studi, Periode Akademik, Mata Kuliah, Kelas, dan Ruangan Perkuliahan.</small>
+        </div>
+    </div>
+
+    <!-- TABS -->
+    <ul class="nav nav-pills mb-4" id="academicTabs" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabCourses">Mata Kuliah</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabClasses">Grup Kelas</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabRooms">Ruangan Kuliah</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabPeriods">Periode Akademik</button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- TAB MATA KULIAH -->
+        <div class="tab-pane fade show active" id="tabCourses">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Daftar Mata Kuliah</h6>
+                <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#addCourseModal">
+                    <i class="fa-solid fa-plus me-1"></i> Tambah Mata Kuliah
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Kode MK</th>
+                            <th>Nama Mata Kuliah</th>
+                            <th>Bobot SKS</th>
+                            <th>Program Studi</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in data.courses %}
+                        <tr>
+                            <td><strong>{{ c.course_code }}</strong></td>
+                            <td>{{ c.course_name }}</td>
+                            <td><span class="badge bg-secondary">{{ c.credits }} SKS</span></td>
+                            <td>{{ c.program_name }}</td>
+                            <td><span class="badge bg-success">AKTIF</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB KELAS -->
+        <div class="tab-pane fade" id="tabClasses">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Daftar Grup Kelas</h6>
+                <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#addClassModal">
+                    <i class="fa-solid fa-plus me-1"></i> Tambah Kelas
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Kode Kelas</th>
+                            <th>Nama Kelas</th>
+                            <th>Periode Semester</th>
+                            <th>Kapasitas</th>
+                            <th>Mahasiswa Terdaftar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cl in data.classes %}
+                        <tr>
+                            <td><strong>{{ cl.class_code }}</strong></td>
+                            <td>{{ cl.class_name }}</td>
+                            <td>{{ cl.academic_year }} {{ cl.semester }}</td>
+                            <td>{{ cl.capacity }} Kursi</td>
+                            <td><span class="badge bg-primary">{{ cl.enrolled_count }} Mahasiswa</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB RUANGAN -->
+        <div class="tab-pane fade" id="tabRooms">
+            <h6 class="fw-bold mb-3">Daftar Ruangan Kuliah & Koordinat Geografis</h6>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Kode Ruang</th>
+                            <th>Nama Ruang</th>
+                            <th>Gedung</th>
+                            <th>Kapasitas</th>
+                            <th>Koordinat Latitude</th>
+                            <th>Koordinat Longitude</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in data.rooms %}
+                        <tr>
+                            <td><strong>{{ r.room_code }}</strong></td>
+                            <td>{{ r.room_name }}</td>
+                            <td>{{ r.building }}</td>
+                            <td>{{ r.capacity }} Kursi</td>
+                            <td>{{ r.latitude or '-' }}</td>
+                            <td>{{ r.longitude or '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB PERIODE -->
+        <div class="tab-pane fade" id="tabPeriods">
+            <h6 class="fw-bold mb-3">Daftar Periode Semester Akademik</h6>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tahun Akademik</th>
+                            <th>Semester</th>
+                            <th>Tanggal Mulai</th>
+                            <th>Tanggal Berakhir</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in data.periods %}
+                        <tr>
+                            <td><strong>{{ p.academic_year }}</strong></td>
+                            <td>{{ p.semester }}</td>
+                            <td>{{ p.start_date }}</td>
+                            <td>{{ p.end_date }}</td>
+                            <td>
+                                {% if p.is_active %}
+                                    <span class="badge bg-success">PERIODE AKTIF</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">SELESAI</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH MK -->
+<div class="modal fade" id="addCourseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                <input type="hidden" name="action" value="create_course">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Tambah Mata Kuliah</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Kode Mata Kuliah</label>
+                        <input type="text" name="course_code" class="form-control" placeholder="Contoh: CDK3FAB3" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nama Mata Kuliah</label>
+                        <input type="text" name="course_name" class="form-control" placeholder="Contoh: Rekayasa Sistem Informasi" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Bobot SKS (1-6)</label>
+                        <input type="number" name="credits" class="form-control" value="3" min="1" max="6" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger">Simpan Mata Kuliah</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL TAMBAH KELAS -->
+<div class="modal fade" id="addClassModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                <input type="hidden" name="action" value="create_class">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Tambah Grup Kelas</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Kode Kelas</label>
+                        <input type="text" name="class_code" class="form-control" placeholder="Contoh: DS-48-02" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nama Kelas</label>
+                        <input type="text" name="class_name" class="form-control" placeholder="Contoh: Kelas Sains Data 02" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger">Simpan Kelas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
